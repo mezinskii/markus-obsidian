@@ -353,7 +353,6 @@ const colophon = (EN ? [
   '© Ян Мезинский, 2026. Комментарий, введение, приложения.',
   'Текст «Размышлений» дан полностью в переводе С. М. Роговина (1914), сверенном с греческим по изданию Леопольда (Oxford, 1908). Нумерация фрагментов каноническая.',
   'Подробный комментарий к каждому фрагменту: readaurelius.org/ru.',
-  'На обложке бюст Марка Аврелия из Мюнхенской глиптотеки.',
   'Шрифты: EB Garamond (Georg Duffner, Octavio Pardo), Cormorant (Christian Thalmann), Gentium Plus (SIL International); лицензия SIL Open Font License 1.1.',
 ]).map(escText).join('\n\n');
 const doc = `#import "/scripts/pdf/template.typ": *

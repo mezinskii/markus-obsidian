@@ -46,7 +46,6 @@ const L = {
     colophon: (A, Y, d) => `<p>© ${A}, ${Y}. Комментарий, введение, приложения.</p>
 <p>Текст «Размышлений» дан полностью в переводе С. М. Роговина (1914), сверенном с греческим по изданию Леопольда (Oxford, 1908). Нумерация фрагментов каноническая.</p>
 <p>Подробный комментарий к каждому фрагменту: <a href="https://readaurelius.org/ru">readaurelius.org/ru</a>.</p>
-<p>На обложке бюст Марка Аврелия из Мюнхенской глиптотеки.</p>
 <p>Греческий набран шрифтом Gentium Plus © SIL International, лицензия SIL Open Font License 1.1.</p>
 <p class="build">Сборка от ${d}.</p>`,
     a11y: 'Книга размечена семантически: главы, примечания со ссылками туда и обратно, языковая разметка греческих слов.',
@@ -371,7 +370,8 @@ function buildIndex() {
 
 
 // ---------- обложка, титул ----------
-// Обложка: books/reading-marcus/cover/cover-ebook.jpg (1600×2560). Бюст — Мюнхенская глиптотека, инв. 569 (фото в общественном достоянии).
+// Обложка: books/reading-marcus/cover/cover-ebook.jpg (1600×2560), с 2026-12-01 бюст сгенерирован по текстовому описанию, без фото-образца
+// (Ridero потребовал разрешение музея на прежнюю, мюнхенскую; она лежит в cover/munich/).
 // Английская: cover/en/cover-ebook.jpg (исходник cover/en/ebook.png); пока её нет, временно ставится русская с предупреждением.
 const COVER_PATH = path.join(ROOT, 'books/reading-marcus', L.cover);
 const COVER_JPG = fs.readFileSync(fs.existsSync(COVER_PATH) ? COVER_PATH : path.join(ROOT, 'books/reading-marcus/cover/cover-ebook.jpg'));
