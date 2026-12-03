@@ -15,6 +15,11 @@ import footnote from 'markdown-it-footnote';
 
 // Язык сборки: по умолчанию русская книга; с флагом --en английская (npm run book:epub:en).
 const LANG = process.argv.includes('--en') ? 'en' : 'ru';
+// --companion (только с --en): издание-комментарий без полного текста Лонга. Остаются фрагменты с комментарием;
+// остальные заменены ссылками на readaurelius.org (для площадок, которые не берут книги с большим объёмом
+// общественного достояния, например Google Play Книги).
+const COMPANION = LANG === 'en' && process.argv.includes('--companion');
+const SITE = 'https://readaurelius.org';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const BOOK = path.join(ROOT, `books/reading-marcus/${LANG}`);
 const PASS = path.join(ROOT, 'marcus-aurelius/passages');
@@ -74,13 +79,56 @@ const L = {
     colophon: (A, Y, d) => `<p>© ${A}, ${Y}. Commentary, introduction, appendices.</p>
 <p>The text of the <i>Meditations</i> is given in full in the translation of George Long (1862), checked against the Greek of Leopold's edition (Oxford, 1908). The passages follow the standard numbering.</p>
 <p>A commentary on every passage: <a href="https://readaurelius.org">readaurelius.org</a>.</p>
-<p>The cover shows a bust of Marcus Aurelius in the Glyptothek, Munich.</p>
+<p>Cover: bust of Marcus Aurelius, Staatliche Antikensammlungen und Glyptothek München, inv. GL 569. Photo: Bibi Saint-Pol, Wikimedia Commons (public domain).</p>
 <p>Greek is set in Gentium Plus © SIL International, licensed under the SIL Open Font License 1.1.</p>
 <p class="build">Built ${d}.</p>`,
     a11y: 'The book is semantically structured: chapters, notes linked in both directions, language markup for Greek words.',
     fb2: false,
   },
 }[LANG];
+
+if (COMPANION) Object.assign(L, {
+  out: 'reading-marcus-aurelius-companion.epub',
+  titleTrans: () => 'With the passages discussed, in the translation of George Long',
+  colophon: (A, Y, d) => `<p>© ${A}, ${Y}. Commentary, introduction, appendices.</p>
+<p>This edition contains the commentary together with the passages it discusses, in the translation of George Long (1862), checked against the Greek of Leopold's edition (Oxford, 1908). The passages follow the standard numbering.</p>
+<p>The complete text of the <i>Meditations</i>, with a commentary on every passage, is free at <a href="${SITE}">readaurelius.org</a>.</p>
+<p>Cover: bust of Marcus Aurelius, Staatliche Antikensammlungen und Glyptothek München, inv. GL 569. Photo: Bibi Saint-Pol, Wikimedia Commons (public domain).</p>
+<p>Greek is set in Gentium Plus © SIL International, licensed under the SIL Open Font License 1.1.</p>
+<p class="build">Built ${d}.</p>`,
+});
+
+// Фрагменты с комментарием в книге: в издании-комментарии только они остаются в тексте.
+const COMMENTED_IDS = new Set();
+function initCommented() { for (let b = 1; b <= 12; b++) {
+  const parts = read0(path.join(BOOK, L.chapter(b))).split(/^## /m);
+  for (const p of parts) {
+    const fm = p.match(/^(\d+)\.(\d+)\s*\n/);
+    if (fm && p.includes(`**${L.commentary}.**`)) COMMENTED_IDS.add(`${String(fm[1]).padStart(2, '0')}-${String(fm[2]).padStart(2, '0')}`);
+  }
+} }
+function read0(p) { return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); }
+// ссылка на фрагмент: внутри книги или, в издании-комментарии, на сайт
+const omitted = (id) => COMPANION && !COMMENTED_IDS.has(id);
+const siteHref = (b, m) => `${SITE}/passage/${b}/${m}`;
+
+// Правки авторского текста для издания-комментария (там, где сказано, что текст дан полностью).
+const COMPANION_EDITS = [
+  ['It contains their whole text in the translation of George Long, in order, book by book.',
+    'This edition gives the passages it discusses in the translation of George Long; the complete text, with a commentary on every passage, is free at [readaurelius.org](https://readaurelius.org).'],
+  ['Then comes the text itself. Many passages are left without commentary; a detailed commentary on every one of them can be found at [readaurelius.org](https://readaurelius.org).',
+    'Then come the passages discussed, each followed by its commentary; the other passages of each book can be read at readaurelius.org.'],
+  ['The whole text of the *Meditations* is given in this book in the translation of George Long',
+    'The passages discussed in this book are given in the translation of George Long'],
+];
+function companionEdits(s) {
+  if (!COMPANION) return s;
+  for (const [a, b] of COMPANION_EDITS) {
+    if (!s.includes(a)) continue;
+    s = s.replace(a, b);
+  }
+  return s;
+}
 
 const OUT = path.join(OUT_DIR, L.out);
 const LINKS = buildLinkMaps({ BOOK, CORPUS, lang: LANG, glossary: L.appendices[1][0], names: L.appendices[2][0] });
@@ -138,6 +186,7 @@ function wikiLinks(s) {
     const m = target.match(/^(\d\d)-(\d\d)$/);
     if (m && fragmentFile.has(target)) {
       const label = alias ?? `${+m[1]}.${+m[2]}`;
+      if (omitted(target)) return `[${label}](${siteHref(+m[1], +m[2])})`;
       return `[${label}](${fragmentFile.get(target)}#${fid(+m[1], +m[2])})`;
     }
     if (target === L.mapLink) return `[${text}](karta-praktiki.xhtml${anchor ? '#d-' + anchor : ''})`;
@@ -227,7 +276,7 @@ const files = []; // {name, content, id, props?}
 
 function buildIntro() {
   const { data, content } = matter(read(path.join(BOOK, L.intro)));
-  const src = wikiLinks(content).replace(/^### /gm, '## ');
+  const src = wikiLinks(companionEdits(content)).replace(/^### /gm, '## ');
   let body = linkify(renderWithNotes(src, 'vvedenie.xhtml'), { maps: LINKS, lang: LANG });
   const children = [];
   let k = 0;
@@ -244,6 +293,7 @@ function buildBook(b) {
   const parts = content.split(/^## /m);
   let src = '';
   const children = [];
+  let noted = false;
   for (const p of parts) {
     if (!p.trim()) continue;
     const nl = p.indexOf('\n');
@@ -253,6 +303,14 @@ function buildBook(b) {
     if (fm) {
       const m = +fm[2];
       const id = `${pad(b)}-${pad(m)}`;
+      if (COMPANION && !noted) {
+        // одна строка перед текстом: сколько фрагментов дано и где читать книгу целиком
+        noted = true;
+        const total = [...fragmentFile.keys()].filter((k) => k.startsWith(`${pad(b)}-`)).length;
+        const given = [...COMMENTED_IDS].filter((k) => k.startsWith(`${pad(b)}-`)).length;
+        src += `<p class="companion-note">Book ${ROMAN[b]} has ${total} passages; the ${given} discussed in this book are given below. The whole of Book ${ROMAN[b]} can be read at <a href="${SITE}/book/${b}">readaurelius.org/book/${b}</a>.</p>\n\n`;
+      }
+      if (omitted(id)) continue;
       rest = rest.replace(new RegExp(`^!\\[\\[[^\\]]*#${L.section}\\]\\]\\s*$`, 'm'), '').trim();
       const hasCom = rest.includes(comMark);
       src += `<section class="fragment${hasCom ? ' has-commentary' : ''}" id="${fid(b, m)}">\n<h3 class="fnum">${b}.${m}</h3>\n<div class="marcus">\n\n${fragmentText(id)}\n\n</div>\n`;
@@ -287,7 +345,7 @@ function buildBook(b) {
 function appendixPage(fileMd, fileOut, transform, sem = 'epub:type="appendix" role="doc-appendix"') {
   const { data, content } = matter(read(path.join(BOOK, fileMd)));
   const title = String(data.title || fileOut).replace(L.appendixRe, (a, l) => `${L.appendixWord} ${l}. `);
-  let src = wikiLinks(content);
+  let src = wikiLinks(companionEdits(content));
   if (transform) src = transform(src);
   if (fileOut === 'slovar.xhtml') src = wrapEntries(src, 'terms', LINKS);
   if (fileOut === 'imena.xhtml') src = wrapEntries(src, 'people', LINKS);
@@ -315,7 +373,7 @@ function buildKarta() {
       }
     }
   }
-  const list = (ids) => ids.map((id) => { const [b, m] = id.split('-').map(Number); const a = `<a href="${bookFile(b)}#${fid(b, m)}">${b}.${m}</a>`; return comSet.has(id) ? `<b>${a}</b>` : a; }).join(', ');
+  const list = (ids) => ids.map((id) => { const [b, m] = id.split('-').map(Number); const a = `<a href="${omitted(id) ? siteHref(b, m) : `${bookFile(b)}#${fid(b, m)}`}">${b}.${m}</a>`; return comSet.has(id) ? `<b>${a}</b>` : a; }).join(', ');
   appendixPage(L.appendices[3][0], 'karta-praktiki.xhtml', (src) => {
     // ### Название ^slug  →  статья с якорем; после сути — все места
     const parts = src.split(/^(?=### |## )/m);
@@ -518,8 +576,9 @@ function checkXml(name, s) {
 const FONTS = fs.existsSync(FONTS_DIR) ? fs.readdirSync(FONTS_DIR).filter((f) => f.endsWith(".ttf")).sort() : [];
 const now = new Date();
 const dateStr = now.toLocaleDateString(L.dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
-const uid = 'urn:uuid:' + crypto.createHash('sha1').update(TITLE + AUTHOR).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, '$1-$2-$3-$4-$5');
+const uid = 'urn:uuid:' + crypto.createHash('sha1').update(TITLE + AUTHOR + (COMPANION ? ' companion' : '')).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, '$1-$2-$3-$4-$5');
 
+initCommented();
 buildFront(dateStr);
 buildIntro();
 for (let b = 1; b <= 12; b++) buildBook(b);

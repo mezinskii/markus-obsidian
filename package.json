@@ -16,7 +16,8 @@
     "book:cover:en": "typst compile --root books/reading-marcus --font-path books/reading-marcus/tools/fonts --font-path books/reading-marcus/scripts/fonts --input pages=288 books/reading-marcus/cover/en/paperback-cover.typ books/reading-marcus/dist/reading-marcus-aurelius-kdp-cover.pdf",
     "book:docx": "node books/reading-marcus/scripts/build-docx.mjs",
     "letter:copy": "node letters/scripts/copy-letter.mjs",
-    "book:epub:en": "node books/reading-marcus/scripts/build-epub.mjs --en"
+    "book:epub:en": "node books/reading-marcus/scripts/build-epub.mjs --en",
+    "book:epub:en:companion": "node books/reading-marcus/scripts/build-epub.mjs --en --companion"
   },
   "devDependencies": {
     "@sanity/client": "^7.20.0",

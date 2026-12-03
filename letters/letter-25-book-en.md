@@ -2,8 +2,8 @@
 type: letter
 number: 25
 number_inferred: false
-status: draft
-date:
+status: sent
+date: 2026-11-29
 passages: []
 kind: intro
 subject: ""
