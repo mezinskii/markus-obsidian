@@ -2,8 +2,8 @@
 type: letter
 number: 26
 number_inferred: false
-status: draft
-date:
+status: sent
+date: 2026-12-08
 passages: []
 kind: intro
 subject: "«Читая Марка Аврелия»: книга вышла"
